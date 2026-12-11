@@ -117,6 +117,21 @@ const portfolioProjects: ProjectType[] = [
   },
 ];
 
+const experiences = [
+  {
+    role: "Full Stack Developer",
+    company: "Jaya Home Inovasi",
+    companyUrl: "https://jayahomeinovasi.com",
+    points: [
+      "Membangun dan merawat website resmi perusahaan untuk menampilkan profil, produk, dan layanan.",
+      "Mengembangkan aplikasi manajemen stok barang: barang masuk, barang keluar, stok akhir, dan laporan persediaan.",
+      "Mengembangkan sistem penjualan terintegrasi: data barang, pelanggan, transaksi, invoice, pembayaran, piutang, surat jalan, dan laporan.",
+      "Menangani frontend dan backend, mulai dari desain database hingga aplikasi berjalan di server produksi.",
+    ],
+    tech: ["Laravel", "PHP", "React", "MySQL"],
+  },
+];
+
 type Star = {
   id: number;
   left: number;
@@ -124,6 +139,21 @@ type Star = {
   size: number;
   delay: number;
 };
+
+function generateStars(): Star[] {
+  let seed = 42;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  return Array.from({ length: 60 }, (_, i) => ({
+    id: i,
+    left: Math.round(rand() * 10000) / 100,
+    top: Math.round(rand() * 10000) / 100,
+    size: Math.round((rand() * 2 + 1) * 100) / 100,
+    delay: Math.round(rand() * 300) / 100,
+  }));
+}
 
 /* ============================================================
    HOME
@@ -135,7 +165,7 @@ export default function Home() {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [typedText, setTypedText] = useState("");
   const [showTop, setShowTop] = useState(false);
-  const [stars, setStars] = useState<Star[]>([]);
+  const [stars] = useState<Star[]>(generateStars);
   const heroRef = useRef<HTMLDivElement>(null);
   const fullName = "Fadlul Rahman Ramadhan";
 
@@ -144,24 +174,14 @@ export default function Home() {
     AOS.init({ duration: 900, once: true, easing: "ease-out-cubic" });
   }, []);
 
-  /* Generate stars hanya di client (fix hydration) */
-  useEffect(() => {
-    const generated: Star[] = Array.from({ length: 60 }).map((_, i) => ({
-      id: i,
-      left: Math.random() * 100,
-      top: Math.random() * 100,
-      size: Math.random() * 2 + 1,
-      delay: Math.random() * 3,
-    }));
-    setStars(generated);
-  }, []);
+  /* Bintang dibuat deterministik (seeded) -> aman untuk hydration */
 
   /* Scroll progress + shrink nav + back to top */
   useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY;
       const h = document.documentElement.scrollHeight - window.innerHeight;
-      setScrollProgress((y / h) * 100);
+      setScrollProgress(h > 0 ? (y / h) * 100 : 0);
       setScrolled(y > 40);
       setShowTop(y > 600);
     };
@@ -389,6 +409,7 @@ export default function Home() {
             {[
               { href: "#beranda", label: "Home" },
               { href: "#tentang", label: "About" },
+              { href: "#pengalaman", label: "Experience" },
               { href: "#skill", label: "Skills" },
               { href: "#proyek", label: "Projects" },
               { href: "#kontak", label: "Contact" },
@@ -426,13 +447,13 @@ export default function Home() {
             <div>
               <p className="text-purple-400 text-xl leading-none">❝</p>
               <p className="text-gray-300 italic text-sm">
-                "Code built with persistence, designed for performance."
+                &quot;Code built with persistence, designed for performance.&quot;
               </p>
             </div>
           </div>
 
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4 sm:mb-6 leading-tight">
-            Hi, I'm{" "}
+            Hi, I&apos;m{" "}
             <span className="text-gradient-animated">
               {typedText}
               <span className="inline-block w-[2px] h-[1em] bg-purple-400 align-middle ml-1 animate-pulse" />
@@ -548,6 +569,59 @@ export default function Home() {
               <CounterStat value={7} suffix="+" label="Projects" />
             </div>
           </div>
+        </div>
+      </SectionReveal>
+
+      {/* ============= EXPERIENCE ============= */}
+      <SectionReveal id="pengalaman" compact>
+        <p className="text-purple-400 uppercase mb-2 text-sm sm:text-base tracking-widest text-center">
+          Experience
+        </p>
+
+        <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-8 sm:mb-12 text-gradient-animated text-center">
+          Work Experience
+        </h2>
+
+        <div className="max-w-4xl mx-auto relative pl-8 sm:pl-10">
+          <div className="absolute left-2 sm:left-3 top-2 bottom-2 w-[2px] bg-gradient-to-b from-purple-500 via-pink-500 to-transparent" />
+
+          {experiences.map((exp) => (
+            <div key={exp.company} data-aos="fade-up" className="relative">
+              <span className="absolute -left-[30px] sm:-left-[35px] top-7 w-4 h-4 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 shadow-[0_0_15px_rgba(168,85,247,0.8)]" />
+
+              <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-6 sm:p-8 hover:border-purple-500/40 hover:shadow-[0_0_50px_rgba(168,85,247,0.2)] transition-all duration-500">
+                <h3 className="text-xl sm:text-2xl font-bold text-white">{exp.role}</h3>
+                <a
+                  href={exp.companyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block text-purple-400 hover:text-pink-400 transition-colors mt-1 mb-5"
+                >
+                  {exp.company}
+                </a>
+
+                <ul className="space-y-3 mb-6">
+                  {exp.points.map((point) => (
+                    <li key={point} className="flex gap-3 text-gray-300 text-sm sm:text-base leading-6">
+                      <span className="text-pink-400 mt-0.5">▹</span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex flex-wrap gap-2">
+                  {exp.tech.map((t) => (
+                    <span
+                      key={t}
+                      className="border border-purple-500/30 bg-purple-500/5 px-3 py-1 rounded-full text-xs sm:text-sm text-purple-300"
+                    >
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       </SectionReveal>
 
@@ -683,7 +757,7 @@ export default function Home() {
           </p>
 
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 text-gradient-animated">
-            Let's Build Something Great Together
+            Let&apos;s Build Something Great Together
           </h2>
 
           <p className="text-gray-400 max-w-2xl mx-auto mb-8 sm:mb-12 text-sm sm:text-base px-4">
@@ -695,25 +769,49 @@ export default function Home() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-6xl mx-auto">
           <div className="space-y-6">
             {[
-              { title: "Email", value: "rahmanfadlul229@gmail.com" },
-              { title: "GitHub", value: "github.com/FadlulRahmanRamadhan" },
+              {
+                title: "Email",
+                value: "rahmanfadlul229@gmail.com",
+                href: "mailto:rahmanfadlul229@gmail.com",
+              },
+              {
+                title: "GitHub",
+                value: "github.com/FadlulRahmanRamadhan",
+                href: "https://github.com/FadlulRahmanRamadhan",
+                external: true,
+              },
               { title: "Education", value: "S1 Sistem Komputer\nSTMIK Jaya Nusa" },
-            ].map((item, index) => (
-              <div
-                key={item.title}
-                data-aos="fade-right"
-                data-aos-delay={(index + 1) * 100}
-                className="group relative bg-white/5 backdrop-blur-xl p-5 sm:p-6 rounded-2xl border border-white/10 hover:border-purple-500/50 hover:-translate-y-2 hover:shadow-[0_0_40px_rgba(168,85,247,0.2)] transition-all duration-300 cursor-pointer overflow-hidden"
-              >
-                <div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-purple-500 to-pink-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                <h3 className="text-lg sm:text-xl font-semibold mb-2 text-white">
-                  {item.title}
-                </h3>
-                <p className="text-gray-400 text-sm sm:text-base break-words whitespace-pre-line">
-                  {item.value}
-                </p>
-              </div>
-            ))}
+            ].map((item, index) => {
+              const Tag = item.href ? "a" : "div";
+              return (
+                <Tag
+                  key={item.title}
+                  {...(item.href ? { href: item.href } : {})}
+                  {...(item.external
+                    ? { target: "_blank", rel: "noopener noreferrer" }
+                    : {})}
+                  data-aos="fade-right"
+                  data-aos-delay={(index + 1) * 100}
+                  className={`group relative block bg-white/5 backdrop-blur-xl p-5 sm:p-6 rounded-2xl border border-white/10 hover:border-purple-500/50 hover:-translate-y-2 hover:shadow-[0_0_40px_rgba(168,85,247,0.2)] transition-all duration-300 overflow-hidden ${
+                    item.href ? "cursor-pointer" : ""
+                  }`}
+                >
+                  <div className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-purple-500 to-pink-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  <h3 className="text-lg sm:text-xl font-semibold mb-2 text-white">
+                    {item.title}
+                  </h3>
+                  <p
+                    className={`text-sm sm:text-base break-words whitespace-pre-line ${
+                      item.href
+                        ? "text-gray-400 group-hover:text-purple-300 transition-colors"
+                        : "text-gray-400"
+                    }`}
+                  >
+                    {item.value}
+                  </p>
+                </Tag>
+              );
+            })}
           </div>
 
           <div
@@ -767,6 +865,8 @@ export default function Home() {
           {[
             { href: "#beranda", label: "Home" },
             { href: "#tentang", label: "About" },
+            { href: "#pengalaman", label: "Experience" },
+            { href: "#skill", label: "Skills" },
             { href: "#proyek", label: "Projects" },
             { href: "#kontak", label: "Contact" },
           ].map((item) => (
@@ -793,7 +893,7 @@ export default function Home() {
               color: "hover:text-pink-400",
             },
             {
-              href: "https://linkedin.com",
+              href: "https://www.linkedin.com/in/fadlul-rahman-ramadhan-230716380",
               icon: <FaLinkedin />,
               color: "hover:text-cyan-400",
             },
@@ -815,7 +915,7 @@ export default function Home() {
         </p>
 
         <p className="text-center text-gray-600 mt-3 text-xs sm:text-sm">
-          Built with <span className="text-purple-400 font-semibold">React JS</span> &{" "}
+          Built with <span className="text-purple-400 font-semibold">Next.js</span> &{" "}
           <span className="text-pink-400 font-semibold">Tailwind CSS</span>
         </p>
       </footer>
@@ -837,14 +937,20 @@ export default function Home() {
 /* ============================================================
    MAGNETIC BUTTON
 ============================================================ */
+type MagneticButtonProps = React.HTMLAttributes<HTMLElement> & {
+  as?: "button" | "a";
+  href?: string;
+  download?: boolean;
+};
+
 function MagneticButton({
   children,
   className = "",
   as = "button",
   ...props
-}: any) {
-  const ref = useRef<any>(null);
-  const Tag: any = as;
+}: MagneticButtonProps) {
+  const ref = useRef<HTMLElement>(null);
+  const Tag = as as React.ElementType;
 
   const onMove = useCallback((e: React.MouseEvent) => {
     const el = ref.current;
@@ -921,9 +1027,11 @@ function TiltCard({
 function SectionReveal({
   id,
   children,
+  compact = false,
 }: {
   id: string;
   children: React.ReactNode;
+  compact?: boolean;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [visible, setVisible] = useState(false);
@@ -945,7 +1053,7 @@ function SectionReveal({
     <section
       id={id}
       ref={ref}
-      className={`min-h-screen px-4 sm:px-8 md:px-16 lg:px-24 py-12 sm:py-16 md:py-20 reveal ${
+      className={`${compact ? "" : "min-h-screen "}px-4 sm:px-8 md:px-16 lg:px-24 py-12 sm:py-16 md:py-20 reveal ${
         visible ? "in" : ""
       }`}
     >
