@@ -290,6 +290,10 @@ const portfolioProjects: ProjectType[] = [
   },
 ];
 
+// Tombol "Download CV" baru muncul kalau ini diisi. Taruh file PDF di public/,
+// lalu isi dengan path-nya, misalnya "/cv-fadlul.pdf".
+const cvUrl: string | null = null;
+
 const navItems: { href: string; label: L }[] = [
   { href: "#beranda", label: ui.nav.home },
   { href: "#tentang", label: ui.nav.about },
@@ -841,20 +845,26 @@ export default function Home() {
             data-aos-delay="600"
             className="flex flex-wrap justify-center md:justify-start gap-3 sm:gap-4"
           >
-            <MagneticButton
-              as="a"
-              href="/cv-fadlul.pdf"
-              download
-              className="btn-shine bg-gradient-to-r from-purple-600 to-pink-600 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm sm:text-base font-medium shadow-[0_0_30px_rgba(168,85,247,0.25)] hover:shadow-[0_0_50px_rgba(168,85,247,0.5)] inline-block"
-            >
-              {t(ui.hero.cv)}
-            </MagneticButton>
+            {cvUrl && (
+              <MagneticButton
+                as="a"
+                href={cvUrl}
+                download
+                className="btn-shine bg-gradient-to-r from-purple-600 to-pink-600 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm sm:text-base font-medium shadow-[0_0_30px_rgba(168,85,247,0.25)] hover:shadow-[0_0_50px_rgba(168,85,247,0.5)] inline-block"
+              >
+                {t(ui.hero.cv)}
+              </MagneticButton>
+            )}
 
             <MagneticButton
               onClick={() =>
                 document.getElementById("proyek")?.scrollIntoView({ behavior: "smooth" })
               }
-              className="bg-white/5 backdrop-blur-xl border border-white/10 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm sm:text-base hover:bg-white/10"
+              className={
+                cvUrl
+                  ? "bg-white/5 backdrop-blur-xl border border-white/10 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm sm:text-base hover:bg-white/10"
+                  : "btn-shine bg-gradient-to-r from-purple-600 to-pink-600 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm sm:text-base font-medium shadow-[0_0_30px_rgba(168,85,247,0.25)] hover:shadow-[0_0_50px_rgba(168,85,247,0.5)]"
+              }
             >
               {t(ui.hero.viewProjects)}
             </MagneticButton>
