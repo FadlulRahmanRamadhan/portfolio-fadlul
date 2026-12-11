@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback, useSyncExternalStore } from "react";
 import Image from "next/image";
 import AOS from "aos";
 import "aos/dist/aos.css";
@@ -24,29 +24,180 @@ import {
 import { VscVscode } from "react-icons/vsc";
 
 /* ============================================================
+   BAHASA (ID / EN)
+============================================================ */
+
+type Lang = "en" | "id";
+type L = Record<Lang, string>;
+
+const LANG_KEY = "portfolio-lang";
+const langListeners = new Set<() => void>();
+
+function subscribeLang(cb: () => void) {
+  langListeners.add(cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    langListeners.delete(cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+
+function getLangSnapshot(): Lang {
+  return localStorage.getItem(LANG_KEY) === "id" ? "id" : "en";
+}
+
+function getLangServerSnapshot(): Lang {
+  return "en";
+}
+
+function saveLang(lang: Lang) {
+  localStorage.setItem(LANG_KEY, lang);
+  langListeners.forEach((cb) => cb());
+}
+
+const ui = {
+  nav: {
+    home: { en: "Home", id: "Beranda" },
+    about: { en: "About", id: "Tentang" },
+    experience: { en: "Experience", id: "Pengalaman" },
+    skills: { en: "Skills", id: "Keahlian" },
+    projects: { en: "Projects", id: "Proyek" },
+    certificates: { en: "Certificates", id: "Sertifikat" },
+    contact: { en: "Contact", id: "Kontak" },
+    openMenu: { en: "Open menu", id: "Buka menu" },
+    closeMenu: { en: "Close menu", id: "Tutup menu" },
+    switchLang: { en: "Ganti ke Bahasa Indonesia", id: "Switch to English" },
+  },
+  hero: {
+    quote: {
+      en: "Code built with persistence, designed for performance.",
+      id: "Kode dibangun dengan ketekunan, dirancang untuk performa.",
+    },
+    greeting: { en: "Hi, I'm", id: "Halo, saya" },
+    interests: {
+      en: "Interested in Web Development • Mobile Development • IT",
+      id: "Fokus pada Pengembangan Web • Pengembangan Mobile • IT",
+    },
+    education: {
+      en: "Computer Systems Graduate — STMIK Jaya Nusa",
+      id: "Lulusan S1 Sistem Komputer — STMIK Jaya Nusa",
+    },
+    cv: { en: "Download CV", id: "Unduh CV" },
+    viewProjects: { en: "View Projects", id: "Lihat Proyek" },
+  },
+  about: {
+    title: { en: "More About Me", id: "Tentang Saya" },
+    p1: {
+      en: "I am a Computer Systems graduate with a strong interest in web development, mobile applications, databases, and information technology. I have experience building applications using PHP, Laravel, JavaScript, React Native, MySQL, Firebase, and modern web technologies.",
+      id: "Saya lulusan S1 Sistem Komputer dengan minat besar pada pengembangan web, aplikasi mobile, basis data, dan teknologi informasi. Saya berpengalaman membangun aplikasi menggunakan PHP, Laravel, JavaScript, React Native, MySQL, Firebase, dan teknologi web modern.",
+    },
+    p2: {
+      en: "Through academic projects and my thesis involving BLE and WhatsApp Bot integration, I developed analytical thinking, problem-solving, and teamwork skills.",
+      id: "Melalui proyek akademik dan skripsi yang mengintegrasikan BLE dengan WhatsApp Bot, saya mengasah kemampuan berpikir analitis, pemecahan masalah, dan kerja sama tim.",
+    },
+    p3: {
+      en: "I am highly motivated to continue learning and contribute to innovative digital solutions.",
+      id: "Saya sangat termotivasi untuk terus belajar dan berkontribusi pada solusi digital yang inovatif.",
+    },
+    statSkills: { en: "Tools & Technologies", id: "Tools & Teknologi" },
+    statProjects: { en: "Projects", id: "Proyek" },
+  },
+  experience: {
+    eyebrow: { en: "Experience", id: "Pengalaman" },
+    title: { en: "Work Experience", id: "Pengalaman Kerja" },
+  },
+  skills: {
+    eyebrow: { en: "My Stack", id: "Stack Saya" },
+    title: { en: "Tools & Technologies I Use", id: "Tools & Teknologi yang Saya Gunakan" },
+    intro: {
+      en: "The technologies I use help me build digital solutions that are scalable, modern, and focused on performance and user experience.",
+      id: "Kombinasi teknologi yang saya gunakan membantu menciptakan solusi digital yang scalable, modern, dan berfokus pada performa serta pengalaman pengguna.",
+    },
+  },
+  projects: {
+    eyebrow: { en: "Portfolio", id: "Portofolio" },
+    title: { en: "My Projects", id: "Proyek Saya" },
+    intro: {
+      en: "Some of the projects I have built, including websites, management applications, mobile apps, and systems using modern technologies.",
+      id: "Berikut beberapa proyek yang telah saya kembangkan, mencakup website, aplikasi manajemen, aplikasi mobile, dan sistem berbasis teknologi modern.",
+    },
+    project: { en: "Project", id: "Proyek" },
+    detail: { en: "🔍 View Details", id: "🔍 Lihat Detail" },
+    detailEyebrow: { en: "Project Detail", id: "Detail Proyek" },
+    source: { en: "Source Code", id: "Kode Sumber" },
+    close: { en: "Close", id: "Tutup" },
+    closeLabel: { en: "Close project details", id: "Tutup detail proyek" },
+    screenshotOf: { en: "Screenshot of", id: "Tampilan" },
+  },
+  certs: {
+    eyebrow: { en: "Certificates", id: "Sertifikat" },
+    title: { en: "Licenses & Certifications", id: "Lisensi & Sertifikasi" },
+    intro: {
+      en: "Training and certifications I have completed. Click a card to view the full certificate.",
+      id: "Pelatihan dan sertifikasi yang telah saya selesaikan. Klik kartu untuk melihat sertifikat dalam ukuran penuh.",
+    },
+    view: { en: "View certificate →", id: "Lihat sertifikat →" },
+    altPrefix: { en: "Certificate", id: "Sertifikat" },
+    altFrom: { en: "from", id: "dari" },
+  },
+  contact: {
+    eyebrow: { en: "Contact Me", id: "Hubungi Saya" },
+    title: { en: "Let's Build Something Great Together", id: "Mari Wujudkan Sesuatu yang Hebat Bersama" },
+    intro: {
+      en: "I am open to job opportunities, project collaborations, and discussions about technology and system development.",
+      id: "Saya terbuka untuk peluang kerja, kolaborasi proyek, maupun diskusi seputar teknologi dan pengembangan sistem.",
+    },
+    education: { en: "Education", id: "Pendidikan" },
+    educationValue: {
+      en: "Bachelor of Computer Systems\nSTMIK Jaya Nusa",
+      id: "S1 Sistem Komputer\nSTMIK Jaya Nusa",
+    },
+    name: { en: "Your Name", id: "Nama Anda" },
+    email: { en: "Your Email", id: "Email Anda" },
+    message: { en: "Write your message...", id: "Tulis pesan Anda..." },
+    send: { en: "Send Message", id: "Kirim Pesan" },
+    sending: { en: "Sending...", id: "Mengirim..." },
+    sent: {
+      en: "✓ Message sent. Thank you, I will reply soon!",
+      id: "✓ Pesan terkirim. Terima kasih, saya akan segera membalas!",
+    },
+    error: {
+      en: "Failed to send. Please try again or email me directly at rahmanfadlul229@gmail.com.",
+      id: "Pesan gagal terkirim. Coba lagi atau email langsung ke rahmanfadlul229@gmail.com.",
+    },
+  },
+  footer: {
+    rights: { en: "All Rights Reserved", id: "Hak Cipta Dilindungi" },
+    builtWith: { en: "Built with", id: "Dibuat dengan" },
+    backToTop: { en: "Back to top", id: "Kembali ke atas" },
+  },
+};
+
+/* ============================================================
    DATA
 ============================================================ */
 
-const skills = [
-  { name: "Visual Studio Code", icon: <VscVscode size={38} />, role: "Code Editor" },
-  { name: "React Native", icon: <SiReact size={38} />, role: "Mobile Framework" },
-  { name: "React JS", icon: <SiReact size={38} />, role: "Frontend Library" },
-  { name: "JavaScript", icon: <SiJavascript size={38} />, role: "Programming Language" },
-  { name: "PHP", icon: <FaPhp size={38} />, role: "Programming Language" },
-  { name: "Laravel", icon: <FaLaravel size={38} />, role: "Framework" },
-  { name: "MySQL", icon: <SiMysql size={38} />, role: "Database" },
-  { name: "Firebase", icon: <SiFirebase size={38} />, role: "Backend Service" },
-  { name: "Tailwind CSS", icon: <SiTailwindcss size={38} />, role: "CSS Framework" },
-  { name: "GitHub", icon: <FaGithub size={38} />, role: "Version Control" },
+const skills: { name: string; icon: React.ReactNode; role: L }[] = [
+  { name: "Visual Studio Code", icon: <VscVscode size={38} />, role: { en: "Code Editor", id: "Code Editor" } },
+  { name: "React Native", icon: <SiReact size={38} />, role: { en: "Mobile Framework", id: "Framework Mobile" } },
+  { name: "React JS", icon: <SiReact size={38} />, role: { en: "Frontend Library", id: "Library Frontend" } },
+  { name: "JavaScript", icon: <SiJavascript size={38} />, role: { en: "Programming Language", id: "Bahasa Pemrograman" } },
+  { name: "PHP", icon: <FaPhp size={38} />, role: { en: "Programming Language", id: "Bahasa Pemrograman" } },
+  { name: "Laravel", icon: <FaLaravel size={38} />, role: { en: "Framework", id: "Framework" } },
+  { name: "MySQL", icon: <SiMysql size={38} />, role: { en: "Database", id: "Basis Data" } },
+  { name: "Firebase", icon: <SiFirebase size={38} />, role: { en: "Backend Service", id: "Layanan Backend" } },
+  { name: "Tailwind CSS", icon: <SiTailwindcss size={38} />, role: { en: "CSS Framework", id: "Framework CSS" } },
+  { name: "GitHub", icon: <FaGithub size={38} />, role: { en: "Version Control", id: "Version Control" } },
 ];
 
 type ProjectType = {
   title: string;
   image: string;
-  description: string;
+  description: L;
   tech: string[];
   link?: string;
-  linkLabel?: string;
+  linkLabel?: L;
+  repos?: { label: string; url: string }[];
   status: "Online" | "Project";
 };
 
@@ -54,31 +205,42 @@ const liveProjects: ProjectType[] = [
   {
     title: "Jaya Home Inovasi",
     image: "/projects/jaya-home-inovasi-v2.png",
-    description:
-      "Website perusahaan Jaya Home Inovasi yang menampilkan informasi perusahaan, produk, layanan, dan informasi bisnis secara profesional.",
+    description: {
+      en: "Company website for Jaya Home Inovasi that presents the company profile, products, services, and business information professionally.",
+      id: "Website perusahaan Jaya Home Inovasi yang menampilkan informasi perusahaan, produk, layanan, dan informasi bisnis secara profesional.",
+    },
     tech: ["Laravel", "PHP", "MySQL"],
     link: "https://jayahomeinovasi.com",
-    linkLabel: "🌐 Lihat Website",
+    linkLabel: { en: "🌐 Visit Website", id: "🌐 Lihat Website" },
+    repos: [{ label: "GitHub", url: "https://github.com/FadlulRahmanRamadhan/jaya-home-inovasi" }],
     status: "Online",
   },
   {
     title: "Stock Barang Jaya Home Inovasi",
     image: "/projects/stock-barang.png",
-    description:
-      "Aplikasi manajemen stok barang untuk mengelola barang masuk, barang keluar, stok akhir, serta laporan persediaan secara terstruktur.",
+    description: {
+      en: "Inventory management application to track incoming and outgoing goods, closing stock, and inventory reports in a structured way.",
+      id: "Aplikasi manajemen stok barang untuk mengelola barang masuk, barang keluar, stok akhir, serta laporan persediaan secara terstruktur.",
+    },
     tech: ["Laravel", "PHP", "MySQL"],
     link: "https://jayahomeinovasi.com/stock",
-    linkLabel: "📦 Buka Aplikasi",
+    linkLabel: { en: "📦 Open App", id: "📦 Buka Aplikasi" },
     status: "Online",
   },
   {
     title: "Sistem Penjualan Jaya Home Inovasi",
     image: "/projects/penjualan.png",
-    description:
-      "Aplikasi penjualan dan manajemen bisnis untuk mengelola data barang, pelanggan, transaksi penjualan, invoice, pembayaran, piutang, surat jalan, serta laporan secara terintegrasi.",
+    description: {
+      en: "Integrated sales and business management application for products, customers, sales transactions, invoices, payments, receivables, delivery notes, and reports.",
+      id: "Aplikasi penjualan dan manajemen bisnis untuk mengelola data barang, pelanggan, transaksi penjualan, invoice, pembayaran, piutang, surat jalan, serta laporan secara terintegrasi.",
+    },
     tech: ["React", "Laravel", "MySQL"],
     link: "https://app.jayahomeinovasi.com",
-    linkLabel: "🛒 Buka Aplikasi Penjualan",
+    linkLabel: { en: "🛒 Open Sales App", id: "🛒 Buka Aplikasi Penjualan" },
+    repos: [
+      { label: "Frontend", url: "https://github.com/FadlulRahmanRamadhan/program-penjualan-frontend" },
+      { label: "Backend", url: "https://github.com/FadlulRahmanRamadhan/program-penjualan-backend" },
+    ],
     status: "Online",
   },
 ];
@@ -87,88 +249,137 @@ const portfolioProjects: ProjectType[] = [
   {
     title: "Mini Cashflow Dashboard",
     image: "/projects/cashflow.png",
-    description:
-      "A web-based financial management application designed to record income and expenses, generate reports, and provide transaction summaries. The system helps users monitor cash flow efficiently through an intuitive dashboard and structured data management.",
+    description: {
+      en: "A web-based financial management application designed to record income and expenses, generate reports, and provide transaction summaries. The system helps users monitor cash flow efficiently through an intuitive dashboard and structured data management.",
+      id: "Aplikasi manajemen keuangan berbasis web untuk mencatat pemasukan dan pengeluaran, membuat laporan, dan menampilkan ringkasan transaksi. Sistem ini membantu pengguna memantau arus kas secara efisien melalui dashboard yang intuitif dan pengelolaan data yang terstruktur.",
+    },
     tech: ["PHP", "MySQL", "Bootstrap"],
+    repos: [{ label: "GitHub", url: "https://github.com/FadlulRahmanRamadhan/mini-cashflow-dashboard" }],
     status: "Project",
   },
   {
     title: "BLE Attendance System",
     image: "/projects/ble-attendance.png",
-    description:
-      "A smart attendance system developed as a final project by integrating Bluetooth Low Energy (BLE) technology with a WhatsApp Bot. The application verifies student locations automatically and sends notifications in real time to improve attendance accuracy and monitoring.",
+    description: {
+      en: "A smart attendance system developed as a final project by integrating Bluetooth Low Energy (BLE) technology with a WhatsApp Bot. The application verifies student locations automatically and sends notifications in real time to improve attendance accuracy and monitoring.",
+      id: "Sistem absensi pintar yang dikembangkan sebagai tugas akhir dengan mengintegrasikan teknologi Bluetooth Low Energy (BLE) dan WhatsApp Bot. Aplikasi memverifikasi lokasi siswa secara otomatis dan mengirim notifikasi secara real-time untuk meningkatkan akurasi dan pemantauan kehadiran.",
+    },
     tech: ["React Native", "Firebase", "BLE"],
     status: "Project",
   },
   {
     title: "Parking Management System",
     image: "/projects/parking.png",
-    description:
-      "A web-based parking management system built using Laravel to manage vehicle entry and exit records, parking history, and automatic fee calculations. The application improves operational efficiency through structured data processing and reporting features.",
+    description: {
+      en: "A web-based parking management system built using Laravel to manage vehicle entry and exit records, parking history, and automatic fee calculations. The application improves operational efficiency through structured data processing and reporting features.",
+      id: "Sistem manajemen parkir berbasis web yang dibangun dengan Laravel untuk mengelola data kendaraan masuk dan keluar, riwayat parkir, dan perhitungan tarif otomatis. Aplikasi ini meningkatkan efisiensi operasional melalui pengolahan data yang terstruktur dan fitur laporan.",
+    },
     tech: ["Laravel", "MySQL", "Tailwind"],
+    repos: [{ label: "GitHub", url: "https://github.com/FadlulRahmanRamadhan/sistem-manajemen-parkir" }],
     status: "Project",
   },
   {
     title: "News Portal",
     image: "/projects/news-portal.png",
-    description:
-      "A dynamic news portal website featuring article management, category organization, and an administrative dashboard. The platform allows administrators to publish and manage content efficiently while providing users with an organized reading experience.",
+    description: {
+      en: "A dynamic news portal website featuring article management, category organization, and an administrative dashboard. The platform allows administrators to publish and manage content efficiently while providing users with an organized reading experience.",
+      id: "Website portal berita dinamis dengan fitur pengelolaan artikel, kategori, dan dashboard admin. Platform ini memudahkan admin menerbitkan dan mengelola konten, sekaligus memberi pembaca pengalaman membaca yang tertata.",
+    },
     tech: ["PHP", "MySQL", "JavaScript"],
     status: "Project",
   },
 ];
 
-const navItems = [
-  { href: "#beranda", label: "Home" },
-  { href: "#tentang", label: "About" },
-  { href: "#pengalaman", label: "Experience" },
-  { href: "#skill", label: "Skills" },
-  { href: "#proyek", label: "Projects" },
-  { href: "#sertifikat", label: "Certificates" },
-  { href: "#kontak", label: "Contact" },
+const navItems: { href: string; label: L }[] = [
+  { href: "#beranda", label: ui.nav.home },
+  { href: "#tentang", label: ui.nav.about },
+  { href: "#pengalaman", label: ui.nav.experience },
+  { href: "#skill", label: ui.nav.skills },
+  { href: "#proyek", label: ui.nav.projects },
+  { href: "#sertifikat", label: ui.nav.certificates },
+  { href: "#kontak", label: ui.nav.contact },
 ];
 
-const certificates = [
+const certificates: { title: L; issuer: L; date: L; detail: L; image: string }[] = [
   {
-    title: "Pengembangan Web Dasar dengan Node.js dan React",
-    issuer: "BPVP Padang — Kementerian Ketenagakerjaan RI",
-    date: "Juli 2026",
-    detail: "Pelatihan Berbasis Kompetensi, 100 jam — 6 unit kompetensi (UI, SQL, OOP, akses basis data)",
+    title: {
+      en: "Basic Web Development with Node.js and React",
+      id: "Pengembangan Web Dasar dengan Node.js dan React",
+    },
+    issuer: {
+      en: "BPVP Padang — Ministry of Manpower of the Republic of Indonesia",
+      id: "BPVP Padang — Kementerian Ketenagakerjaan RI",
+    },
+    date: { en: "July 2026", id: "Juli 2026" },
+    detail: {
+      en: "Competency-based training, 100 hours — 6 competency units (UI, SQL, OOP, database access)",
+      id: "Pelatihan Berbasis Kompetensi, 100 jam — 6 unit kompetensi (UI, SQL, OOP, akses basis data)",
+    },
     image: "/certificates/bpvp-web-nodejs-react.png",
   },
   {
-    title: "CCNAv7: Switching, Routing, and Wireless Essentials",
-    issuer: "Cisco Networking Academy",
-    date: "Oktober 2024",
-    detail: "VLAN & inter-VLAN routing, STP, EtherChannel, WLAN, keamanan switch, routing IPv4/IPv6",
+    title: {
+      en: "CCNAv7: Switching, Routing, and Wireless Essentials",
+      id: "CCNAv7: Switching, Routing, and Wireless Essentials",
+    },
+    issuer: { en: "Cisco Networking Academy", id: "Cisco Networking Academy" },
+    date: { en: "October 2024", id: "Oktober 2024" },
+    detail: {
+      en: "VLAN & inter-VLAN routing, STP, EtherChannel, WLAN, switch security, IPv4/IPv6 routing",
+      id: "VLAN & inter-VLAN routing, STP, EtherChannel, WLAN, keamanan switch, routing IPv4/IPv6",
+    },
     image: "/certificates/cisco-ccna-srwe.png",
   },
   {
-    title: "Java Programming",
-    issuer: "Oracle Academy",
-    date: "Februari 2023",
-    detail: "Penyelesaian ujian akhir kursus Java Programming",
+    title: { en: "Java Programming", id: "Java Programming" },
+    issuer: { en: "Oracle Academy", id: "Oracle Academy" },
+    date: { en: "February 2023", id: "Februari 2023" },
+    detail: {
+      en: "Completed the Java Programming course final exam",
+      id: "Penyelesaian ujian akhir kursus Java Programming",
+    },
     image: "/certificates/oracle-java-programming.png",
   },
   {
-    title: "Java Fundamentals",
-    issuer: "Oracle Academy",
-    date: "Agustus 2022",
-    detail: "Penyelesaian ujian akhir kursus Java Fundamentals",
+    title: { en: "Java Fundamentals", id: "Java Fundamentals" },
+    issuer: { en: "Oracle Academy", id: "Oracle Academy" },
+    date: { en: "August 2022", id: "Agustus 2022" },
+    detail: {
+      en: "Completed the Java Fundamentals course final exam",
+      id: "Penyelesaian ujian akhir kursus Java Fundamentals",
+    },
     image: "/certificates/oracle-java-fundamentals.png",
   },
 ];
 
-const experiences = [
+const experiences: {
+  role: string;
+  company: string;
+  companyUrl: string;
+  points: L[];
+  tech: string[];
+}[] = [
   {
     role: "Full Stack Developer",
     company: "Jaya Home Inovasi",
     companyUrl: "https://jayahomeinovasi.com",
     points: [
-      "Membangun dan merawat website resmi perusahaan untuk menampilkan profil, produk, dan layanan.",
-      "Mengembangkan aplikasi manajemen stok barang: barang masuk, barang keluar, stok akhir, dan laporan persediaan.",
-      "Mengembangkan sistem penjualan terintegrasi: data barang, pelanggan, transaksi, invoice, pembayaran, piutang, surat jalan, dan laporan.",
-      "Menangani frontend dan backend, mulai dari desain database hingga aplikasi berjalan di server produksi.",
+      {
+        en: "Built and maintained the official company website showcasing its profile, products, and services.",
+        id: "Membangun dan merawat website resmi perusahaan untuk menampilkan profil, produk, dan layanan.",
+      },
+      {
+        en: "Developed an inventory management app: incoming goods, outgoing goods, closing stock, and inventory reports.",
+        id: "Mengembangkan aplikasi manajemen stok barang: barang masuk, barang keluar, stok akhir, dan laporan persediaan.",
+      },
+      {
+        en: "Developed an integrated sales system: products, customers, transactions, invoices, payments, receivables, delivery notes, and reports.",
+        id: "Mengembangkan sistem penjualan terintegrasi: data barang, pelanggan, transaksi, invoice, pembayaran, piutang, surat jalan, dan laporan.",
+      },
+      {
+        en: "Handled both frontend and backend, from database design to running the apps on production servers.",
+        id: "Menangani frontend dan backend, mulai dari desain database hingga aplikasi berjalan di server produksi.",
+      },
     ],
     tech: ["Laravel", "PHP", "React", "MySQL"],
   },
@@ -212,6 +423,14 @@ export default function Home() {
   const [formStatus, setFormStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const heroRef = useRef<HTMLDivElement>(null);
   const fullName = "Fadlul Rahman Ramadhan";
+
+  /* Bahasa aktif: disimpan di localStorage, default English */
+  const lang = useSyncExternalStore(subscribeLang, getLangSnapshot, getLangServerSnapshot);
+  const t = (text: L) => text[lang];
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   /* AOS init (dimatikan jika pengguna memilih kurangi animasi) */
   useEffect(() => {
@@ -501,38 +720,56 @@ export default function Home() {
           </a>
 
           {/* Menu desktop */}
-          <div className="hidden md:flex gap-4 bg-white/5 backdrop-blur-xl px-6 py-3 rounded-2xl border border-white/10">
+          <div className="hidden lg:flex gap-3 xl:gap-4 bg-white/5 backdrop-blur-xl px-6 py-3 rounded-2xl border border-white/10">
             {navItems.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
-                className="group relative text-base text-gray-300 hover:text-purple-400 transition-all duration-300 px-1"
+                className="group relative text-sm xl:text-base text-gray-300 hover:text-purple-400 transition-all duration-300 px-1"
               >
-                {item.label}
+                {t(item.label)}
                 <span className="absolute left-0 -bottom-0.5 h-[2px] w-0 bg-gradient-to-r from-purple-400 to-pink-400 transition-all duration-300 group-hover:w-full" />
               </a>
             ))}
           </div>
 
+          <div className="flex items-center gap-2 xl:gap-3">
+          {/* Tombol ganti bahasa */}
+          <button
+            type="button"
+            onClick={() => saveLang(lang === "en" ? "id" : "en")}
+            aria-label={t(ui.nav.switchLang)}
+            title={t(ui.nav.switchLang)}
+            className="h-11 px-1 rounded-xl bg-white/5 border border-white/10 flex items-center text-xs font-semibold"
+          >
+            <span className={`px-2 py-1.5 rounded-lg transition-colors ${lang === "id" ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white" : "text-gray-400"}`}>
+              ID
+            </span>
+            <span className={`px-2 py-1.5 rounded-lg transition-colors ${lang === "en" ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white" : "text-gray-400"}`}>
+              EN
+            </span>
+          </button>
+
           {/* Tombol hamburger (mobile) */}
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
-            aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+            aria-label={menuOpen ? t(ui.nav.closeMenu) : t(ui.nav.openMenu)}
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
-            className="md:hidden w-11 h-11 rounded-xl bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-1.5"
+            className="lg:hidden w-11 h-11 rounded-xl bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-1.5"
           >
             <span className={`block h-0.5 w-5 bg-white transition-transform duration-300 ${menuOpen ? "translate-y-2 rotate-45" : ""}`} />
             <span className={`block h-0.5 w-5 bg-white transition-opacity duration-300 ${menuOpen ? "opacity-0" : ""}`} />
             <span className={`block h-0.5 w-5 bg-white transition-transform duration-300 ${menuOpen ? "-translate-y-2 -rotate-45" : ""}`} />
           </button>
+          </div>
         </div>
 
         {/* Menu mobile */}
         <div
           id="mobile-menu"
-          className={`md:hidden overflow-hidden transition-all duration-300 ${
+          className={`lg:hidden overflow-hidden transition-all duration-300 ${
             menuOpen ? "max-h-96 opacity-100" : "max-h-0 opacity-0 pointer-events-none"
           }`}
         >
@@ -545,7 +782,7 @@ export default function Home() {
                 tabIndex={menuOpen ? 0 : -1}
                 className="px-4 py-3 rounded-xl text-gray-300 hover:text-purple-300 hover:bg-white/5 transition-colors"
               >
-                {item.label}
+                {t(item.label)}
               </a>
             ))}
           </div>
@@ -574,13 +811,13 @@ export default function Home() {
             <div>
               <p className="text-purple-400 text-xl leading-none">❝</p>
               <p className="text-gray-300 italic text-sm">
-                &quot;Code built with persistence, designed for performance.&quot;
+                &quot;{t(ui.hero.quote)}&quot;
               </p>
             </div>
           </div>
 
           <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4 sm:mb-6 leading-tight">
-            Hi, I&apos;m{" "}
+            {t(ui.hero.greeting)}{" "}
             <span className="text-gradient-animated">
               {typedText}
               <span className="inline-block w-[2px] h-[1em] bg-purple-400 align-middle ml-1 animate-pulse" />
@@ -592,11 +829,11 @@ export default function Home() {
             data-aos-delay="400"
             className="text-lg sm:text-xl md:text-2xl text-gray-300 mb-4"
           >
-            Interested in Web Development • Mobile Development • IT
+            {t(ui.hero.interests)}
           </p>
 
           <p data-aos="fade-up" data-aos-delay="500" className="text-purple-400 mb-6 sm:mb-8">
-            Computer Systems Graduate — STMIK Jaya Nusa
+            {t(ui.hero.education)}
           </p>
 
           <div
@@ -610,7 +847,7 @@ export default function Home() {
               download
               className="btn-shine bg-gradient-to-r from-purple-600 to-pink-600 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm sm:text-base font-medium shadow-[0_0_30px_rgba(168,85,247,0.25)] hover:shadow-[0_0_50px_rgba(168,85,247,0.5)] inline-block"
             >
-              Download CV
+              {t(ui.hero.cv)}
             </MagneticButton>
 
             <MagneticButton
@@ -619,7 +856,7 @@ export default function Home() {
               }
               className="bg-white/5 backdrop-blur-xl border border-white/10 px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm sm:text-base hover:bg-white/10"
             >
-              View Projects
+              {t(ui.hero.viewProjects)}
             </MagneticButton>
           </div>
         </div>
@@ -666,26 +903,19 @@ export default function Home() {
       {/* ============= ABOUT ============= */}
       <SectionReveal id="tentang">
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-center mb-8 sm:mb-12 text-gradient-animated relative inline-block mx-auto w-fit">
-          More About Me
+          {t(ui.about.title)}
           <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-24 h-1 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full shadow-[0_0_20px_rgba(168,85,247,0.6)]" />
         </h2>
 
         <div className="max-w-4xl mx-auto mt-4 bg-white/5 backdrop-blur-xl rounded-3xl border border-white/10 px-6 sm:px-8 md:px-10 py-6 shadow-[0_0_40px_rgba(168,85,247,0.05)] hover:shadow-[0_0_60px_rgba(168,85,247,0.2)] hover:border-purple-500/40 transition-all duration-500">
           <p className="text-gray-300 text-sm sm:text-base leading-6 sm:leading-7">
-            I am a Computer Systems graduate with a strong interest in web
-            development, mobile applications, databases, and information
-            technology. I have experience building applications using PHP,
-            Laravel, JavaScript, React Native, MySQL, Firebase, and modern web
-            technologies.
+            {t(ui.about.p1)}
             <br />
             <br />
-            Through academic projects and my thesis involving BLE and WhatsApp
-            Bot integration, I developed analytical thinking, problem-solving,
-            and teamwork skills.
+            {t(ui.about.p2)}
             <br />
             <br />
-            I am highly motivated to continue learning and contribute to
-            innovative digital solutions.
+            {t(ui.about.p3)}
           </p>
 
           <div className="flex flex-col sm:flex-row justify-between items-center sm:items-end gap-4 mt-8">
@@ -698,10 +928,10 @@ export default function Home() {
             />
 
             <div className="flex gap-4 sm:gap-6">
-              <CounterStat value={skills.length} label="Tools & Technologies" />
+              <CounterStat value={skills.length} label={t(ui.about.statSkills)} />
               <CounterStat
                 value={liveProjects.length + portfolioProjects.length}
-                label="Projects"
+                label={t(ui.about.statProjects)}
               />
             </div>
           </div>
@@ -711,11 +941,11 @@ export default function Home() {
       {/* ============= EXPERIENCE ============= */}
       <SectionReveal id="pengalaman" compact>
         <p className="text-purple-400 uppercase mb-2 text-sm sm:text-base tracking-widest text-center">
-          Experience
+          {t(ui.experience.eyebrow)}
         </p>
 
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-8 sm:mb-12 text-gradient-animated text-center">
-          Work Experience
+          {t(ui.experience.title)}
         </h2>
 
         <div className="max-w-4xl mx-auto relative pl-8 sm:pl-10">
@@ -738,20 +968,20 @@ export default function Home() {
 
                 <ul className="space-y-3 mb-6">
                   {exp.points.map((point) => (
-                    <li key={point} className="flex gap-3 text-gray-300 text-sm sm:text-base leading-6">
+                    <li key={point.en} className="flex gap-3 text-gray-300 text-sm sm:text-base leading-6">
                       <span className="text-pink-400 mt-0.5">▹</span>
-                      <span>{point}</span>
+                      <span>{t(point)}</span>
                     </li>
                   ))}
                 </ul>
 
                 <div className="flex flex-wrap gap-2">
-                  {exp.tech.map((t) => (
+                  {exp.tech.map((tech) => (
                     <span
-                      key={t}
+                      key={tech}
                       className="border border-purple-500/30 bg-purple-500/5 px-3 py-1 rounded-full text-xs sm:text-sm text-purple-300"
                     >
-                      {t}
+                      {tech}
                     </span>
                   ))}
                 </div>
@@ -764,17 +994,15 @@ export default function Home() {
       {/* ============= SKILLS ============= */}
       <SectionReveal id="skill">
         <p className="text-purple-400 uppercase mb-2 text-sm sm:text-base tracking-widest">
-          My Stack
+          {t(ui.skills.eyebrow)}
         </p>
 
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 text-gradient-animated">
-          Tools & Technologies I Use
+          {t(ui.skills.title)}
         </h2>
 
         <p className="text-gray-400 mb-8 sm:mb-10 text-sm sm:text-base max-w-2xl">
-          Kombinasi teknologi yang saya gunakan membantu menciptakan solusi
-          digital yang scalable, modern, dan berfokus pada performa serta
-          pengalaman pengguna.
+          {t(ui.skills.intro)}
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
@@ -789,7 +1017,7 @@ export default function Home() {
                   <h3 className="font-bold text-sm sm:text-base text-white group-hover:text-purple-300 transition-colors">
                     {skill.name}
                   </h3>
-                  <p className="text-gray-400 text-xs sm:text-sm">{skill.role}</p>
+                  <p className="text-gray-400 text-xs sm:text-sm">{t(skill.role)}</p>
                 </div>
               </div>
             </TiltCard>
@@ -800,28 +1028,27 @@ export default function Home() {
       {/* ============= PROJECTS ============= */}
       <SectionReveal id="proyek">
         <p className="text-purple-400 text-sm uppercase text-center mb-2 tracking-widest">
-          Portofolio
+          {t(ui.projects.eyebrow)}
         </p>
 
         <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-center text-gradient-animated mb-4 sm:mb-6">
-          My Projects
+          {t(ui.projects.title)}
         </h2>
 
         <p className="text-gray-400 text-center max-w-2xl mx-auto mb-10 sm:mb-16 text-sm sm:text-base px-4">
-          Berikut beberapa proyek yang telah saya kembangkan, mencakup website,
-          aplikasi manajemen, aplikasi mobile, dan sistem berbasis teknologi
-          modern.
+          {t(ui.projects.intro)}
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 items-start">
           {liveProjects.map((p, i) => (
-            <ProjectCard key={p.title} project={p} delay={i * 100} />
+            <ProjectCard key={p.title} project={p} delay={i * 100} lang={lang} />
           ))}
           {portfolioProjects.map((p, i) => (
             <ProjectCard
               key={p.title}
               project={p}
               delay={(i + 3) * 100}
+              lang={lang}
               onDetail={() => setSelectedProject(p)}
             />
           ))}
@@ -842,7 +1069,7 @@ export default function Home() {
               <button
                 type="button"
                 autoFocus
-                aria-label="Tutup detail proyek"
+                aria-label={t(ui.projects.closeLabel)}
                 onClick={() => setSelectedProject(null)}
                 className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-black/60 border border-white/10 text-white text-xl hover:bg-red-500/80 hover:rotate-90 transition-all duration-300"
               >
@@ -852,7 +1079,7 @@ export default function Home() {
               <div className="relative w-full h-56 sm:h-72">
                 <Image
                   src={selectedProject.image}
-                  alt={`Tampilan ${selectedProject.title}`}
+                  alt={`${t(ui.projects.screenshotOf)} ${selectedProject.title}`}
                   fill
                   sizes="(min-width: 768px) 768px, 100vw"
                   className="object-cover"
@@ -861,7 +1088,7 @@ export default function Home() {
 
               <div className="p-6 sm:p-8">
                 <p className="text-purple-400 text-sm uppercase mb-2 tracking-widest">
-                  Project Detail
+                  {t(ui.projects.detailEyebrow)}
                 </p>
 
                 <h3 className="text-2xl sm:text-3xl font-bold text-white mb-4">
@@ -869,7 +1096,7 @@ export default function Home() {
                 </h3>
 
                 <p className="text-gray-400 leading-7 mb-6">
-                  {selectedProject.description}
+                  {t(selectedProject.description)}
                 </p>
 
                 <div className="flex flex-wrap gap-2 mb-6">
@@ -883,11 +1110,29 @@ export default function Home() {
                   ))}
                 </div>
 
+                {selectedProject.repos && (
+                  <div className="flex flex-wrap gap-3 mb-4">
+                    {selectedProject.repos.map((repo) => (
+                      <a
+                        key={repo.url}
+                        href={repo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-3 rounded-xl text-sm font-medium"
+                      >
+                        <FaGithub /> {t(ui.projects.source)}
+                        {selectedProject.repos!.length > 1 ? ` (${repo.label})` : ""}
+                      </a>
+                    ))}
+                  </div>
+                )}
+
                 <button
+                  type="button"
                   onClick={() => setSelectedProject(null)}
                   className="w-full border border-white/10 bg-white/5 text-gray-300 px-4 py-3 rounded-xl hover:bg-white/10 transition-all"
                 >
-                  Tutup
+                  {t(ui.projects.close)}
                 </button>
               </div>
             </div>
@@ -898,22 +1143,21 @@ export default function Home() {
       {/* ============= CERTIFICATES ============= */}
       <SectionReveal id="sertifikat" compact>
         <p className="text-purple-400 uppercase mb-2 text-sm sm:text-base tracking-widest text-center">
-          Certificates
+          {t(ui.certs.eyebrow)}
         </p>
 
         <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 text-gradient-animated text-center">
-          Licenses & Certifications
+          {t(ui.certs.title)}
         </h2>
 
         <p className="text-gray-400 text-center max-w-2xl mx-auto mb-10 sm:mb-14 text-sm sm:text-base px-4">
-          Pelatihan dan sertifikasi yang telah saya selesaikan. Klik kartu untuk
-          melihat sertifikat dalam ukuran penuh.
+          {t(ui.certs.intro)}
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 md:gap-6 max-w-5xl mx-auto">
           {certificates.map((cert, i) => (
             <a
-              key={cert.title}
+              key={cert.image}
               href={cert.image}
               target="_blank"
               rel="noopener noreferrer"
@@ -924,7 +1168,7 @@ export default function Home() {
               <div className="relative shrink-0 h-48 sm:h-52 bg-white overflow-hidden">
                 <Image
                   src={cert.image}
-                  alt={`Sertifikat ${cert.title} dari ${cert.issuer}`}
+                  alt={`${t(ui.certs.altPrefix)} ${t(cert.title)} ${t(ui.certs.altFrom)} ${t(cert.issuer)}`}
                   fill
                   sizes="(min-width: 640px) 480px, 100vw"
                   className="object-cover object-top group-hover:scale-105 transition-transform duration-700"
@@ -932,15 +1176,15 @@ export default function Home() {
               </div>
               <div className="p-5 sm:p-6 flex flex-col flex-1">
                 <p className="text-xs uppercase tracking-widest text-purple-400 mb-2">
-                  {cert.date}
+                  {t(cert.date)}
                 </p>
                 <h3 className="text-lg font-bold text-white group-hover:text-purple-300 transition-colors">
-                  {cert.title}
+                  {t(cert.title)}
                 </h3>
-                <p className="text-pink-300 text-sm mt-1">{cert.issuer}</p>
-                <p className="text-gray-400 text-sm leading-6 mt-3 flex-1">{cert.detail}</p>
+                <p className="text-pink-300 text-sm mt-1">{t(cert.issuer)}</p>
+                <p className="text-gray-400 text-sm leading-6 mt-3 flex-1">{t(cert.detail)}</p>
                 <span className="text-sm text-purple-400 mt-4 group-hover:text-pink-400 transition-colors">
-                  Lihat sertifikat →
+                  {t(ui.certs.view)}
                 </span>
               </div>
             </a>
@@ -952,16 +1196,15 @@ export default function Home() {
       <SectionReveal id="kontak">
         <div className="max-w-5xl mx-auto text-center">
           <p className="text-purple-400 uppercase mb-2 text-sm sm:text-base tracking-widest">
-            Contact Me
+            {t(ui.contact.eyebrow)}
           </p>
 
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 text-gradient-animated">
-            Let&apos;s Build Something Great Together
+            {t(ui.contact.title)}
           </h2>
 
           <p className="text-gray-400 max-w-2xl mx-auto mb-8 sm:mb-12 text-sm sm:text-base px-4">
-            Saya terbuka untuk peluang kerja, kolaborasi proyek, maupun diskusi
-            seputar teknologi dan pengembangan sistem.
+            {t(ui.contact.intro)}
           </p>
         </div>
 
@@ -979,7 +1222,10 @@ export default function Home() {
                 href: "https://github.com/FadlulRahmanRamadhan",
                 external: true,
               },
-              { title: "Education", value: "S1 Sistem Komputer\nSTMIK Jaya Nusa" },
+              {
+                title: t(ui.contact.education),
+                value: t(ui.contact.educationValue),
+              },
             ].map((item, index) => {
               const Tag = item.href ? "a" : "div";
               return (
@@ -1027,7 +1273,7 @@ export default function Home() {
               <input
                 type="text"
                 name="name"
-                placeholder="Your Name"
+                placeholder={t(ui.contact.name)}
                 required
                 className="w-full p-3 sm:p-4 rounded-xl bg-white/5 outline-none border border-white/10 focus:border-purple-500/70 focus:ring-2 focus:ring-purple-500/20 transition-all duration-300 text-sm sm:text-base text-white placeholder:text-gray-500"
               />
@@ -1035,7 +1281,7 @@ export default function Home() {
               <input
                 type="email"
                 name="_replyto"
-                placeholder="Your Email"
+                placeholder={t(ui.contact.email)}
                 required
                 className="w-full p-3 sm:p-4 rounded-xl bg-white/5 outline-none border border-white/10 focus:border-purple-500/70 focus:ring-2 focus:ring-purple-500/20 transition-all duration-300 text-sm sm:text-base text-white placeholder:text-gray-500"
               />
@@ -1043,7 +1289,7 @@ export default function Home() {
               <textarea
                 rows={6}
                 name="message"
-                placeholder="Write your message..."
+                placeholder={t(ui.contact.message)}
                 required
                 className="w-full p-3 sm:p-4 rounded-xl bg-white/5 outline-none border border-white/10 focus:border-purple-500/70 focus:ring-2 focus:ring-purple-500/20 transition-all duration-300 text-sm sm:text-base text-white placeholder:text-gray-500 resize-none"
               />
@@ -1053,19 +1299,18 @@ export default function Home() {
                 disabled={formStatus === "sending"}
                 className="btn-shine w-full bg-gradient-to-r from-purple-600 to-pink-600 py-3 sm:py-4 rounded-xl hover:-translate-y-1 transition-all duration-300 text-sm sm:text-base font-medium shadow-[0_0_30px_rgba(168,85,247,0.25)] hover:shadow-[0_0_50px_rgba(168,85,247,0.5)] disabled:opacity-60 disabled:cursor-wait disabled:hover:translate-y-0"
               >
-                {formStatus === "sending" ? "Sending..." : "Send Message"}
+                {formStatus === "sending" ? t(ui.contact.sending) : t(ui.contact.send)}
               </button>
 
               <p aria-live="polite" className="text-sm text-center min-h-5">
                 {formStatus === "sent" && (
                   <span className="text-green-400">
-                    ✓ Pesan terkirim. Terima kasih, saya akan segera membalas!
+                    {t(ui.contact.sent)}
                   </span>
                 )}
                 {formStatus === "error" && (
                   <span className="text-red-400">
-                    Pesan gagal terkirim. Coba lagi atau email langsung ke
-                    rahmanfadlul229@gmail.com.
+                    {t(ui.contact.error)}
                   </span>
                 )}
               </p>
@@ -1077,20 +1322,13 @@ export default function Home() {
       {/* ============= FOOTER ============= */}
       <footer className="py-8 sm:py-10 border-t border-white/5 mt-12 sm:mt-20">
         <div className="flex flex-wrap justify-center gap-3 sm:gap-4 md:gap-8 mb-6 sm:mb-8 text-gray-400">
-          {[
-            { href: "#beranda", label: "Home" },
-            { href: "#tentang", label: "About" },
-            { href: "#pengalaman", label: "Experience" },
-            { href: "#skill", label: "Skills" },
-            { href: "#proyek", label: "Projects" },
-            { href: "#kontak", label: "Contact" },
-          ].map((item) => (
+          {navItems.map((item) => (
             <a
               key={item.href}
               href={item.href}
               className="hover:text-purple-400 transition-all duration-300 text-sm sm:text-base"
             >
-              {item.label}
+              {t(item.label)}
             </a>
           ))}
         </div>
@@ -1126,11 +1364,11 @@ export default function Home() {
         </div>
 
         <p className="text-center text-gray-500 text-sm sm:text-base">
-          © 2026 Fadlul Rahman Ramadhan — All Rights Reserved
+          © 2026 Fadlul Rahman Ramadhan — {t(ui.footer.rights)}
         </p>
 
         <p className="text-center text-gray-600 mt-3 text-xs sm:text-sm">
-          Built with <span className="text-purple-400 font-semibold">Next.js</span> &{" "}
+          {t(ui.footer.builtWith)} <span className="text-purple-400 font-semibold">Next.js</span> &{" "}
           <span className="text-pink-400 font-semibold">Tailwind CSS</span>
         </p>
       </footer>
@@ -1141,7 +1379,7 @@ export default function Home() {
         className={`fixed bottom-6 right-6 z-[150] w-12 h-12 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 shadow-[0_0_25px_rgba(168,85,247,0.6)] flex items-center justify-center text-white text-xl transition-all duration-500 hover:scale-110 hover:-translate-y-1 ${
           showTop ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10 pointer-events-none"
         }`}
-        aria-label="Back to top"
+        aria-label={t(ui.footer.backToTop)}
       >
         ↑
       </button>
@@ -1334,13 +1572,16 @@ function CounterStat({
 function ProjectCard({
   project,
   delay,
+  lang,
   onDetail,
 }: {
   project: ProjectType;
   delay: number;
+  lang: Lang;
   onDetail?: () => void;
 }) {
   const isOnline = project.status === "Online";
+  const t = (text: L) => text[lang];
 
   return (
     <div
@@ -1353,7 +1594,7 @@ function ProjectCard({
       <div className="relative h-52 overflow-hidden bg-black/30">
         <Image
           src={project.image}
-          alt={`Tampilan ${project.title}`}
+          alt={`${t(ui.projects.screenshotOf)} ${project.title}`}
           fill
           sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
           className="object-cover group-hover:scale-110 transition-transform duration-700"
@@ -1367,7 +1608,7 @@ function ProjectCard({
               : "border-purple-500/50 bg-black/60 text-purple-400"
           }`}
         >
-          {isOnline ? "● Online" : "Project"}
+          {isOnline ? "● Online" : t(ui.projects.project)}
         </span>
       </div>
 
@@ -1376,37 +1617,57 @@ function ProjectCard({
           {project.title}
         </h3>
         <p className="text-gray-400 leading-6 mb-5 text-sm flex-1">
-          {project.description}
+          {t(project.description)}
         </p>
 
         <div className="flex flex-wrap gap-2 mb-6">
-          {project.tech.map((t) => (
+          {project.tech.map((tech) => (
             <span
-              key={t}
+              key={tech}
               className="border border-white/20 px-3 py-1 rounded-full text-xs text-gray-300 group-hover:border-purple-500/40 group-hover:text-purple-200 transition-colors"
             >
-              {t}
+              {tech}
             </span>
           ))}
         </div>
 
-        {project.link ? (
-          <a
-            href={project.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-shine flex items-center justify-center w-full bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-3 rounded-xl hover:-translate-y-0.5 transition-transform duration-300 text-sm font-medium"
-          >
-            {project.linkLabel}
-          </a>
-        ) : (
-          <button
-            onClick={onDetail}
-            className="flex items-center justify-center w-full border border-purple-500/50 text-purple-400 px-4 py-3 rounded-xl hover:bg-purple-500/10 hover:border-purple-400 hover:-translate-y-0.5 transition-all duration-300 text-sm font-medium"
-          >
-            🔍 Lihat Detail
-          </button>
-        )}
+        <div className="flex flex-col gap-3">
+          {project.link && project.linkLabel ? (
+            <a
+              href={project.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-shine flex items-center justify-center w-full bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-3 rounded-xl hover:-translate-y-0.5 transition-transform duration-300 text-sm font-medium"
+            >
+              {t(project.linkLabel)}
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={onDetail}
+              className="flex items-center justify-center w-full border border-purple-500/50 text-purple-400 px-4 py-3 rounded-xl hover:bg-purple-500/10 hover:border-purple-400 hover:-translate-y-0.5 transition-all duration-300 text-sm font-medium"
+            >
+              {t(ui.projects.detail)}
+            </button>
+          )}
+
+          {project.repos && (
+            <div className="flex gap-3">
+              {project.repos.map((repo) => (
+                <a
+                  key={repo.url}
+                  href={repo.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 flex items-center justify-center gap-2 border border-white/15 bg-white/5 text-gray-300 px-3 py-2.5 rounded-xl hover:border-purple-500/50 hover:text-white transition-colors text-sm"
+                >
+                  <FaGithub />
+                  {project.repos!.length > 1 ? repo.label : t(ui.projects.source)}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
