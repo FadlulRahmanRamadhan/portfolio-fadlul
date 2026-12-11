@@ -360,7 +360,7 @@ const experiences: {
   tech: string[];
 }[] = [
   {
-    role: "Full Stack Developer",
+    role: "Programmer",
     company: "Jaya Home Inovasi",
     companyUrl: "https://jayahomeinovasi.com",
     points: [
