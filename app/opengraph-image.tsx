@@ -39,6 +39,8 @@ export default async function Image() {
             Laravel • React • React Native • MySQL
           </div>
         </div>
+        {/* ImageResponse hanya mendukung <img>, bukan next/image */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={photoSrc}
           alt=""

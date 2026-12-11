@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
+import Image from "next/image";
 import AOS from "aos";
 import "aos/dist/aos.css";
 
@@ -52,7 +53,7 @@ type ProjectType = {
 const liveProjects: ProjectType[] = [
   {
     title: "Jaya Home Inovasi",
-    image: "/projects/jaya-home-inovasi.png",
+    image: "/projects/jaya-home-inovasi-v2.png",
     description:
       "Website perusahaan Jaya Home Inovasi yang menampilkan informasi perusahaan, produk, layanan, dan informasi bisnis secara profesional.",
     tech: ["Laravel", "PHP", "MySQL"],
@@ -117,6 +118,47 @@ const portfolioProjects: ProjectType[] = [
   },
 ];
 
+const navItems = [
+  { href: "#beranda", label: "Home" },
+  { href: "#tentang", label: "About" },
+  { href: "#pengalaman", label: "Experience" },
+  { href: "#skill", label: "Skills" },
+  { href: "#proyek", label: "Projects" },
+  { href: "#sertifikat", label: "Certificates" },
+  { href: "#kontak", label: "Contact" },
+];
+
+const certificates = [
+  {
+    title: "Pengembangan Web Dasar dengan Node.js dan React",
+    issuer: "BPVP Padang — Kementerian Ketenagakerjaan RI",
+    date: "Juli 2026",
+    detail: "Pelatihan Berbasis Kompetensi, 100 jam — 6 unit kompetensi (UI, SQL, OOP, akses basis data)",
+    image: "/certificates/bpvp-web-nodejs-react.png",
+  },
+  {
+    title: "CCNAv7: Switching, Routing, and Wireless Essentials",
+    issuer: "Cisco Networking Academy",
+    date: "Oktober 2024",
+    detail: "VLAN & inter-VLAN routing, STP, EtherChannel, WLAN, keamanan switch, routing IPv4/IPv6",
+    image: "/certificates/cisco-ccna-srwe.png",
+  },
+  {
+    title: "Java Programming",
+    issuer: "Oracle Academy",
+    date: "Februari 2023",
+    detail: "Penyelesaian ujian akhir kursus Java Programming",
+    image: "/certificates/oracle-java-programming.png",
+  },
+  {
+    title: "Java Fundamentals",
+    issuer: "Oracle Academy",
+    date: "Agustus 2022",
+    detail: "Penyelesaian ujian akhir kursus Java Fundamentals",
+    image: "/certificates/oracle-java-fundamentals.png",
+  },
+];
+
 const experiences = [
   {
     role: "Full Stack Developer",
@@ -166,13 +208,54 @@ export default function Home() {
   const [typedText, setTypedText] = useState("");
   const [showTop, setShowTop] = useState(false);
   const [stars] = useState<Star[]>(generateStars);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [formStatus, setFormStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const heroRef = useRef<HTMLDivElement>(null);
   const fullName = "Fadlul Rahman Ramadhan";
 
-  /* AOS init */
+  /* AOS init (dimatikan jika pengguna memilih kurangi animasi) */
   useEffect(() => {
-    AOS.init({ duration: 900, once: true, easing: "ease-out-cubic" });
+    AOS.init({
+      duration: 900,
+      once: true,
+      easing: "ease-out-cubic",
+      disable: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    });
   }, []);
+
+  /* Modal proyek: tutup dengan Esc + kunci scroll halaman */
+  useEffect(() => {
+    if (!selectedProject) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedProject(null);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [selectedProject]);
+
+  /* Kirim form kontak tanpa meninggalkan halaman */
+  const handleContactSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setFormStatus("sending");
+    try {
+      const res = await fetch(form.action, {
+        method: "POST",
+        body: new FormData(form),
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) throw new Error("Gagal mengirim");
+      form.reset();
+      setFormStatus("sent");
+    } catch {
+      setFormStatus("error");
+    }
+  };
 
   /* Bintang dibuat deterministik (seeded) -> aman untuk hydration */
 
@@ -191,7 +274,9 @@ export default function Home() {
 
   /* Typing effect */
   useEffect(() => {
-    let i = 0;
+    let i = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? fullName.length
+      : 0;
     const timer = setInterval(() => {
       if (i <= fullName.length) {
         setTypedText(fullName.slice(0, i));
@@ -346,6 +431,16 @@ export default function Home() {
           transition: transform 0.4s ease, box-shadow 0.4s ease, border-color 0.4s ease;
           transform-style: preserve-3d;
         }
+
+        @media (prefers-reduced-motion: reduce) {
+          html { scroll-behavior: auto; }
+          *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+          }
+          .reveal { opacity: 1; transform: none; filter: none; }
+        }
       `}</style>
 
       {/* ============= SCROLL PROGRESS BAR ============= */}
@@ -400,27 +495,57 @@ export default function Home() {
             : "bg-transparent py-4"
         }`}
       >
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center px-4 sm:px-6 gap-3 sm:gap-0">
-          <h1 className="text-2xl sm:text-3xl font-bold text-gradient-animated">
+        <div className="max-w-7xl mx-auto flex justify-between items-center px-4 sm:px-6">
+          <a href="#beranda" className="text-2xl sm:text-3xl font-bold text-gradient-animated">
             Portofolio
-          </h1>
+          </a>
 
-          <div className="flex flex-wrap justify-center gap-2 sm:gap-4 bg-white/5 backdrop-blur-xl px-3 sm:px-6 py-2 sm:py-3 rounded-2xl border border-white/10">
-            {[
-              { href: "#beranda", label: "Home" },
-              { href: "#tentang", label: "About" },
-              { href: "#pengalaman", label: "Experience" },
-              { href: "#skill", label: "Skills" },
-              { href: "#proyek", label: "Projects" },
-              { href: "#kontak", label: "Contact" },
-            ].map((item) => (
+          {/* Menu desktop */}
+          <div className="hidden md:flex gap-4 bg-white/5 backdrop-blur-xl px-6 py-3 rounded-2xl border border-white/10">
+            {navItems.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
-                className="group relative text-sm sm:text-base text-gray-300 hover:text-purple-400 transition-all duration-300 px-1"
+                className="group relative text-base text-gray-300 hover:text-purple-400 transition-all duration-300 px-1"
               >
                 {item.label}
                 <span className="absolute left-0 -bottom-0.5 h-[2px] w-0 bg-gradient-to-r from-purple-400 to-pink-400 transition-all duration-300 group-hover:w-full" />
+              </a>
+            ))}
+          </div>
+
+          {/* Tombol hamburger (mobile) */}
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            className="md:hidden w-11 h-11 rounded-xl bg-white/5 border border-white/10 flex flex-col items-center justify-center gap-1.5"
+          >
+            <span className={`block h-0.5 w-5 bg-white transition-transform duration-300 ${menuOpen ? "translate-y-2 rotate-45" : ""}`} />
+            <span className={`block h-0.5 w-5 bg-white transition-opacity duration-300 ${menuOpen ? "opacity-0" : ""}`} />
+            <span className={`block h-0.5 w-5 bg-white transition-transform duration-300 ${menuOpen ? "-translate-y-2 -rotate-45" : ""}`} />
+          </button>
+        </div>
+
+        {/* Menu mobile */}
+        <div
+          id="mobile-menu"
+          className={`md:hidden overflow-hidden transition-all duration-300 ${
+            menuOpen ? "max-h-96 opacity-100" : "max-h-0 opacity-0 pointer-events-none"
+          }`}
+        >
+          <div className="mx-4 mt-3 mb-2 flex flex-col bg-[#0f0f22]/95 backdrop-blur-xl rounded-2xl border border-white/10 p-2">
+            {navItems.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                onClick={() => setMenuOpen(false)}
+                tabIndex={menuOpen ? 0 : -1}
+                className="px-4 py-3 rounded-xl text-gray-300 hover:text-purple-300 hover:bg-white/5 transition-colors"
+              >
+                {item.label}
               </a>
             ))}
           </div>
@@ -431,7 +556,7 @@ export default function Home() {
       <section
         id="beranda"
         ref={heroRef}
-        className="min-h-screen flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16 lg:gap-24 px-4 sm:px-8 md:px-16 lg:px-24 pt-36 sm:pt-28 md:pt-24"
+        className="min-h-screen flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16 lg:gap-24 px-4 sm:px-8 md:px-16 lg:px-24 pt-28 md:pt-24"
       >
         <div data-aos="fade-right" className="max-w-xl text-center md:text-left">
           <div
@@ -439,9 +564,11 @@ export default function Home() {
             data-aos-delay="100"
             className="flex flex-col sm:flex-row items-center gap-4 bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-4 w-full sm:w-fit max-w-full mb-8 mx-auto md:mx-0 shadow-[0_0_30px_rgba(168,85,247,0.1)] hover:shadow-[0_0_50px_rgba(168,85,247,0.3)] transition-shadow duration-500"
           >
-            <img
+            <Image
               src="/foto-wisuda.jpg"
-              alt="Avatar"
+              alt="Foto Fadlul Rahman Ramadhan"
+              width={96}
+              height={96}
               className="w-12 h-12 rounded-lg object-cover transition-all duration-500 hover:scale-125 hover:rotate-6 hover:shadow-[0_0_25px_rgba(168,85,247,0.7)] cursor-pointer"
             />
             <div>
@@ -523,9 +650,13 @@ export default function Home() {
             <SiJavascript size={22} />
           </div>
 
-          <img
+          <Image
             src="/foto-wisuda.jpg"
-            alt="Foto Wisuda"
+            alt="Fadlul Rahman Ramadhan saat wisuda di STMIK Jaya Nusa"
+            width={853}
+            height={1280}
+            sizes="(min-width: 1024px) 350px, (min-width: 768px) 224px, 192px"
+            preload
             className="relative w-40 h-56 sm:w-48 sm:h-64 md:w-56 md:h-80 lg:w-[350px] lg:h-[500px] object-cover rounded-[120px] sm:rounded-[160px] lg:rounded-[180px] border-2 border-purple-500/50 shadow-[0_0_60px_rgba(168,85,247,0.3)] transition-transform duration-500 hover:scale-105"
             style={{ transform: "translate(var(--mx, 0), var(--my, 0))" }}
           />
@@ -558,15 +689,20 @@ export default function Home() {
           </p>
 
           <div className="flex flex-col sm:flex-row justify-between items-center sm:items-end gap-4 mt-8">
-            <img
+            <Image
               src="/foto-wisuda.jpg"
-              alt="Profile"
+              alt="Foto profil Fadlul Rahman Ramadhan"
+              width={112}
+              height={128}
               className="w-14 h-16 rounded-md object-cover border border-purple-500/30"
             />
 
             <div className="flex gap-4 sm:gap-6">
-              <CounterStat value={10} suffix="+" label="Technical Skills" />
-              <CounterStat value={7} suffix="+" label="Projects" />
+              <CounterStat value={skills.length} label="Tools & Technologies" />
+              <CounterStat
+                value={liveProjects.length + portfolioProjects.length}
+                label="Projects"
+              />
             </div>
           </div>
         </div>
@@ -697,21 +833,31 @@ export default function Home() {
             onClick={() => setSelectedProject(null)}
           >
             <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={selectedProject.title}
               className="modal-content relative w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[#0f0f22] border border-white/10 rounded-3xl shadow-[0_0_80px_rgba(168,85,247,0.35)]"
               onClick={(e) => e.stopPropagation()}
             >
               <button
+                type="button"
+                autoFocus
+                aria-label="Tutup detail proyek"
                 onClick={() => setSelectedProject(null)}
                 className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-black/60 border border-white/10 text-white text-xl hover:bg-red-500/80 hover:rotate-90 transition-all duration-300"
               >
                 ×
               </button>
 
-              <img
-                src={selectedProject.image}
-                alt={selectedProject.title}
-                className="w-full h-56 sm:h-72 object-cover"
-              />
+              <div className="relative w-full h-56 sm:h-72">
+                <Image
+                  src={selectedProject.image}
+                  alt={`Tampilan ${selectedProject.title}`}
+                  fill
+                  sizes="(min-width: 768px) 768px, 100vw"
+                  className="object-cover"
+                />
+              </div>
 
               <div className="p-6 sm:p-8">
                 <p className="text-purple-400 text-sm uppercase mb-2 tracking-widest">
@@ -747,6 +893,59 @@ export default function Home() {
             </div>
           </div>
         )}
+      </SectionReveal>
+
+      {/* ============= CERTIFICATES ============= */}
+      <SectionReveal id="sertifikat" compact>
+        <p className="text-purple-400 uppercase mb-2 text-sm sm:text-base tracking-widest text-center">
+          Certificates
+        </p>
+
+        <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-4 text-gradient-animated text-center">
+          Licenses & Certifications
+        </h2>
+
+        <p className="text-gray-400 text-center max-w-2xl mx-auto mb-10 sm:mb-14 text-sm sm:text-base px-4">
+          Pelatihan dan sertifikasi yang telah saya selesaikan. Klik kartu untuk
+          melihat sertifikat dalam ukuran penuh.
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 md:gap-6 max-w-5xl mx-auto">
+          {certificates.map((cert, i) => (
+            <a
+              key={cert.title}
+              href={cert.image}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-aos="fade-up"
+              data-aos-delay={i * 100}
+              className="group flex flex-col bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden hover:border-purple-500/50 hover:-translate-y-2 hover:shadow-[0_0_50px_rgba(168,85,247,0.25)] transition-all duration-500"
+            >
+              <div className="relative shrink-0 h-48 sm:h-52 bg-white overflow-hidden">
+                <Image
+                  src={cert.image}
+                  alt={`Sertifikat ${cert.title} dari ${cert.issuer}`}
+                  fill
+                  sizes="(min-width: 640px) 480px, 100vw"
+                  className="object-cover object-top group-hover:scale-105 transition-transform duration-700"
+                />
+              </div>
+              <div className="p-5 sm:p-6 flex flex-col flex-1">
+                <p className="text-xs uppercase tracking-widest text-purple-400 mb-2">
+                  {cert.date}
+                </p>
+                <h3 className="text-lg font-bold text-white group-hover:text-purple-300 transition-colors">
+                  {cert.title}
+                </h3>
+                <p className="text-pink-300 text-sm mt-1">{cert.issuer}</p>
+                <p className="text-gray-400 text-sm leading-6 mt-3 flex-1">{cert.detail}</p>
+                <span className="text-sm text-purple-400 mt-4 group-hover:text-pink-400 transition-colors">
+                  Lihat sertifikat →
+                </span>
+              </div>
+            </a>
+          ))}
+        </div>
       </SectionReveal>
 
       {/* ============= CONTACT ============= */}
@@ -822,6 +1021,7 @@ export default function Home() {
             <form
               action="https://formspree.io/f/mojgrnnv"
               method="POST"
+              onSubmit={handleContactSubmit}
               className="space-y-4 sm:space-y-5"
             >
               <input
@@ -850,10 +1050,25 @@ export default function Home() {
 
               <button
                 type="submit"
-                className="btn-shine w-full bg-gradient-to-r from-purple-600 to-pink-600 py-3 sm:py-4 rounded-xl hover:-translate-y-1 transition-all duration-300 text-sm sm:text-base font-medium shadow-[0_0_30px_rgba(168,85,247,0.25)] hover:shadow-[0_0_50px_rgba(168,85,247,0.5)]"
+                disabled={formStatus === "sending"}
+                className="btn-shine w-full bg-gradient-to-r from-purple-600 to-pink-600 py-3 sm:py-4 rounded-xl hover:-translate-y-1 transition-all duration-300 text-sm sm:text-base font-medium shadow-[0_0_30px_rgba(168,85,247,0.25)] hover:shadow-[0_0_50px_rgba(168,85,247,0.5)] disabled:opacity-60 disabled:cursor-wait disabled:hover:translate-y-0"
               >
-                Send Message
+                {formStatus === "sending" ? "Sending..." : "Send Message"}
               </button>
+
+              <p aria-live="polite" className="text-sm text-center min-h-5">
+                {formStatus === "sent" && (
+                  <span className="text-green-400">
+                    ✓ Pesan terkirim. Terima kasih, saya akan segera membalas!
+                  </span>
+                )}
+                {formStatus === "error" && (
+                  <span className="text-red-400">
+                    Pesan gagal terkirim. Coba lagi atau email langsung ke
+                    rahmanfadlul229@gmail.com.
+                  </span>
+                )}
+              </p>
             </form>
           </div>
         </div>
@@ -1136,10 +1351,12 @@ function ProjectCard({
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-purple-500 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 z-10" />
 
       <div className="relative h-52 overflow-hidden bg-black/30">
-        <img
+        <Image
           src={project.image}
-          alt={project.title}
-          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+          alt={`Tampilan ${project.title}`}
+          fill
+          sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+          className="object-cover group-hover:scale-110 transition-transform duration-700"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#07070f] via-transparent to-transparent opacity-70" />
 
